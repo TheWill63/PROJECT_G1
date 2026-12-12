@@ -54,6 +54,11 @@ g1_match_manager := class(creative_device):
     @editable
     Maps:[]g1_map = array{}
 
+    # Items EVERY player gets each round after their class kit (e.g. a Pickaxe granter).
+    # Set these granters' "On Grant Action" to "Keep All".
+    @editable
+    CommonLoadout:[]item_granter_device = array{}
+
     # Class Selector UI device (it lists your Class Designers automatically).
     @editable
     ClassSelectorUI:class_selector_ui_device = class_selector_ui_device{}
@@ -138,9 +143,7 @@ g1_match_manager := class(creative_device):
     @editable
     StormSound:audio_player_device = audio_player_device{}       # storm starts closing
     @editable
-    CaptureStartSound:audio_player_device = audio_player_device{} # your team starts capturing
-    @editable
-    EnemyCaptureSound:audio_player_device = audio_player_device{} # the enemy starts capturing
+    EnemyCaptureSound:audio_player_device = audio_player_device{} # warning: the enemy is close to capturing
 
     # ---- End of match ----
     # Off: everyone goes back to the lobby and a new match can start.
@@ -333,6 +336,8 @@ g1_match_manager := class(creative_device):
         set Progress = array{0.0, 0.0}
         set Capturing = -1
         set SuddenDeath = false
+        set Warned75 = array{false, false}
+        set LastAliveWarned = array{}
         SpectatorCamera.RemoveFromAll()
         SetBannerForAll("PICK YOUR CLASS", "Round {RoundNumber}")
         for (B : Map.SideABarriers) { B.Enable() }
@@ -417,10 +422,7 @@ g1_match_manager := class(creative_device):
             # Capture: only one team in the zone captures; both in the zone pauses.
             In0 := CountInZone(Map, 0)
             In1 := CountInZone(Map, 1)
-            NewCapturing := if (In0 > 0 and In1 > 0) then 2 else if (In0 > 0) then 0 else if (In1 > 0) then 1 else -1
-            if (NewCapturing <> Capturing):
-                OnCaptureChanged(NewCapturing)
-            set Capturing = NewCapturing
+            set Capturing = if (In0 > 0 and In1 > 0) then 2 else if (In0 > 0) then 0 else if (In1 > 0) then 1 else -1
             for (Team := 0..1):
                 Old := Progress[Team] or 0.0
                 InZone := if (Team = 0) then In0 else In1
@@ -431,6 +433,7 @@ g1_match_manager := class(creative_device):
                 else if (InZone = 0):
                     set NewValue = Max(0.0, Old - DrainPerSecond * Dt)
                 if (set Progress[Team] = NewValue) {}
+            Callouts()
             if ((Progress[0] or 0.0) >= 1.0):
                 set Winner = 0
                 set Reason = "Zone captured"
@@ -499,14 +502,25 @@ g1_match_manager := class(creative_device):
                 RoundLoseSound.Play(P)
         Winner
 
-    # Plays the "we're capturing" / "they're capturing" sounds when the zone changes hands.
-    OnCaptureChanged(NewCapturing:int):void =
-        if (NewCapturing = 0 or NewCapturing = 1):
-            for (P : RoundPlayers, MyTeam := TeamIndexOf[P]):
-                if (MyTeam = NewCapturing):
-                    CaptureStartSound.Play(P)
+    # One-time callouts during a round: a team close to capturing, and the last player alive.
+    var Warned75:[]logic = array{false, false}
+    var LastAliveWarned:[]player = array{}
+
+    Callouts():void =
+        for (Team := 0..1, Value := Progress[Team], Value >= 0.75, Warned := Warned75[Team], not Warned?):
+            if (set Warned75[Team] = true) {}
+            for (P -> State : States, MyTeam := TeamIndexOf[P]):
+                if (MyTeam = Team):
+                    State.Hud.SetBanner("ALMOST THERE", "Your team has 75% of the zone")
                 else:
+                    State.Hud.SetBanner("ENEMY AT 75%", "Get in the zone to stop them!")
                     EnemyCaptureSound.Play(P)
+            spawn{ ClearBannerAfter(2.0) }
+        for (Team := 0..1, CountOnTeam(Team, true) = 1, CountOnTeam(Team, false) > 1):
+            for (P : RoundPlayers, TeamIndexOf[P] = Team, IsAlive[P], not LastAliveWarned.Find[P], State := States[P]):
+                set LastAliveWarned += array{P}
+                State.Hud.SetBanner("LAST ONE STANDING", "It's all on you")
+                spawn{ ClearPlayerBannerAfter(State, 2.5) }
 
     ShowMatchEnd(Winner:int)<suspends>:void =
         set Phase = g1_phase.MatchEnd
@@ -657,6 +671,7 @@ g1_match_manager := class(creative_device):
     GiveLoadout(P:player):void =
         if (Class := Classes[ClassIndexOf(P)]):
             for (G : Class.Loadout) { G.GrantItem(P) }
+        for (G : CommonLoadout) { G.GrantItem(P) }
         if (Char := P.GetFortCharacter[]):
             Char.SetHealth(Char.GetMaxHealth())
             Char.SetShield(Char.GetMaxShield())
