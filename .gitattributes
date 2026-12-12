@@ -1,0 +1,4 @@
+# Keep line endings consistent between Windows (UEFN) and everything else.
+* text=auto
+*.verse text eol=lf
+*.md text eol=lf
