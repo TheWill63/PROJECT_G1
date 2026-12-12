@@ -2,7 +2,7 @@
 
 This is the one-time setup that makes the game playable. After this, adding classes and maps is just filling in lists (see `class-guide.md` and `map-guide.md`).
 
-Everything below is built-in UEFN devices plus three Verse files. The Verse files do the parts devices can't: the round loop, the capture rules (contested, drain, overtime), class pick every round, side swap, and the HUD.
+Everything below is built-in UEFN devices plus three Verse files. The Verse files do the parts devices can't: the round loop, the zone race (both teams capture, enemies pause it), class pick every round, side swap every round, the storm timing, sounds and the HUD.
 
 ## 1. Copy the Verse files and build
 
@@ -72,9 +72,9 @@ The map's look is your call, but here's a good starting setup for a readable com
 2. You spawn in the lobby. Press the Start button (or wait for the countdown).
 3. You're teleported into your spawn behind a barrier and the class menu opens. Pick a class: the timer should drop to 3-2-1.
 4. The barrier drops, you get your kit, and the timer runs. Stand in the zone and watch the capture bar fill.
-5. Capture, and you should see "ROUND WON". Keep going to check halftime (after round 4) and match end.
+5. Capture, and you should see "ROUND WON". Next round you start on the other side. First to 3 wins the match.
 
-With 2+ players, also test: eliminations ending a round, contested capture, overtime (be on the zone when the timer hits 0), and late join.
+With 2+ players, also test: eliminations ending a round, contested capture pausing, the storm, sounds, and late join.
 
 ## Match manager settings, all in one place
 
@@ -84,13 +84,13 @@ With 2+ players, also test: eliminations ending a round, contested capture, over
 | Maps | empty | Your maps (see map guide). With 2+ maps, each match uses the next one. |
 | MinPlayersToStart | 2 | Players needed before the lobby countdown. 1 for solo testing. |
 | LobbyCountdownSeconds | 20 | |
-| RoundsToWin | 5 | |
-| HalftimeAfterRound | 4 | Sides swap after this round |
+| RoundsToWin | 3 | Best of 5 |
 | ClassSelectSeconds | 15 | Class pick time each round (drops to 3-2-1 once everyone has picked) |
-| RoundSeconds | 100 | |
-| CaptureSeconds1/2/3 | 10 / 8 / 7 | Capture time with 1, 2, 3+ attackers in the zone |
-| DrainPerSecond | 0.01 | Capture progress lost per second with no attacker on the zone |
-| OvertimeGraceSeconds | 1 | Overtime ends after the zone is empty of attackers this long |
+| RoundSeconds | 120 | At 0: more capture progress wins, then more players alive, else sudden death |
+| StormHoldSeconds | 20 | When the "STORM CLOSING" warning shows (match it to the storm device's wait time) |
+| CaptureSeconds1/2/3 | 10 / 8 / 7 | Capture time with 1, 2, 3+ teammates in the zone (enemy in the zone pauses it) |
+| DrainPerSecond | 0.01 | A team's progress lost per second while none of them are in the zone |
+| Sound slots | empty | Audio Player devices for countdown, go, round win/lose, match win/lose, eliminated, storm, capture |
 | TeamNames | BLUE, RED | Shown on the HUD |
 | EndGameAfterMatch | off | Off: back to the lobby for another match. On: the End Game device ends the session. |
 | RoundWinScore | empty | Optional Score Manager: gives the round winners a point on Fortnite's scoreboard |

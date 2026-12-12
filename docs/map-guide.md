@@ -2,23 +2,24 @@
 
 Build the map however you want: terrain, buildings, lanes, art. The game only needs **a few devices** placed in it, and an entry in the match manager's **Maps** list. That's it. The rest of the level is yours.
 
-For layout rules of thumb (zone size, spawn distances, lanes), see section 5 of `design-v1.md`. Those are suggestions, not requirements.
+For layout ideas see section 5 of `design-v1.md` (written for attack/defend; now the zone sits in the middle and both spawns are the same distance from it). Suggestions, not requirements.
 
 ## What every map needs
 
 | Device | How many | Notes |
 | --- | --- | --- |
 | **Map Indicator** | 1 | Put it at the **center of the zone**. It shows the objective marker on screen and on the minimap, and the game measures the zone from it. |
-| **Player Spawn Pad** (attacker side) | 5 | One per player. Set **Enabled During Phase** to **None**. They're just markers: the game teleports players onto them. |
-| **Player Spawn Pad** (defender side) | 5 | Same. |
-| **Barrier** (attacker side) | 1 or more | Seals the attacker spawn during class select. Cover every way out. |
-| **Barrier** (defender side) | 1 or more | Same for defenders. |
+| **Player Spawn Pad** (Side A) | 5 | One per player. Set **Enabled During Phase** to **None**. They're just markers: the game teleports players onto them. |
+| **Player Spawn Pad** (Side B) | 5 | Same, at the other end. |
+| **Barrier** (Side A) | 1 or more | Seals the spawn during class select. Cover every way out. |
+| **Barrier** (Side B) | 1 or more | Same for Side B. |
+| **Basic Storm Controller** (optional) | 1 | Centered on the zone. Generate Storm On Game Start = No. Wait 20 s, then shrink slowly to about the zone size, 2 damage per tick. The game starts it each round and removes it after. |
 | **Beacon** (optional) | 1 | At the zone center. A light beam so everyone can find the zone. Turned on only during rounds. |
 | **VFX Creator** (optional) | any | A ring or glow around the zone. Turned on only during rounds. |
 
 The zone is a circle around the Map Indicator. Its size is set in the map entry (**ZoneRadiusMeters**, default 10 m, about 2 tiles; **ZoneHeightMeters**, how far above/below counts). Mark it on the floor however you like (colored floor, a ring of props) so players can see the edge. Don't use a Capture Area device: the game doesn't need one.
 
-"Attacker side" means where whoever is attacking that round starts. At halftime the TEAMS swap, the spawns stay put.
+Both teams race for the same zone, so put it in the **middle**, the same distance from both spawns. Teams swap sides every round; the spawns stay put.
 
 ## Hooking the map up
 
@@ -27,8 +28,9 @@ The zone is a circle around the Map Indicator. Its size is set in the map entry 
    - **Name**: shows nowhere important yet, but name it.
    - **ZoneMarker**: the Map Indicator. **ZoneRadiusMeters / ZoneHeightMeters**: zone size.
    - **ZoneBeacon / ZoneEffects**: optional visuals.
-   - **AttackerSpawns / DefenderSpawns**: click + for each pad.
-   - **AttackerBarriers / DefenderBarriers**: the barriers.
+   - **Storm**: the Basic Storm Controller (optional).
+   - **SideASpawns / SideBSpawns**: click + for each pad.
+   - **SideABarriers / SideBBarriers**: the barriers.
 3. Launch a session and run one round on it.
 
 ## Rules so you don't break anything
@@ -47,7 +49,7 @@ Each map is just another entry in **Maps**. Build it in another part of the isla
 ## Testing a new map (checklist)
 
 - [ ] 1 player, MinPlayersToStart = 1: spawn, barriers hold, barriers drop, capture works
-- [ ] Both sides: play to halftime (or temporarily set HalftimeAfterRound to 1) and check you land on the other side
+- [ ] Play 2 rounds and check you start on the other side in round 2
 - [ ] Run each lane from attacker spawn to zone with a stopwatch
 - [ ] Walk the zone edge and check CAPTURING starts and stops where the floor marking is (adjust ZoneRadiusMeters)
 - [ ] 2 players: elimination ends the round, contested capture pauses, overtime works
