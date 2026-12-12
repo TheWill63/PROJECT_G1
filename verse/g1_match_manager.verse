@@ -4,16 +4,17 @@
 # The match goes like this:
 #   1. LOBBY        Everyone waits in the lobby. When enough players are in, a countdown starts.
 #   2. MATCH START  Teams get balanced, a map is picked, score is 0-0.
-#   3. CLASS SELECT Everyone is teleported to their side's spawn behind barriers and picks a class.
-#   4. ROUND        Barriers drop. Attackers try to capture the zone. 1 life each.
-#                   Attackers win by capturing or eliminating all defenders.
+#   3. CLASS PICK   Every round: everyone is teleported into their side's spawn (behind barriers)
+#                   and the class menu opens. 15 seconds, or less once everyone has picked.
+#   4. ROUND        Barriers drop, everyone gets their class kit. 1 life each.
+#                   Attackers win by capturing the zone or eliminating all defenders.
 #                   Defenders win by eliminating all attackers or running out the clock.
-#                   If time hits 0 while an attacker is on the zone, OVERTIME keeps going until they leave.
+#                   If time hits 0 while an attacker is in the zone, OVERTIME runs until they leave.
 #   5. ROUND END    Show who won, add a point. After round HalftimeAfterRound, teams swap sides.
-#   6. Repeat 3-5 until a team has RoundsToWin. Then show the winner and go back to the lobby
+#   6. Repeat 3-5 until a team has RoundsToWin. Show the winner, then back to the lobby
 #      (or end the game, if EndGameAfterMatch is on).
 #
-# Players who get eliminated respawn in the lobby / spectator room and wait for the next round.
+# Eliminated players respawn in the lobby (which doubles as the spectator room) until the next round.
 
 using { /Fortnite.com/Devices }
 using { /Fortnite.com/Characters }
@@ -36,37 +37,22 @@ g1_phase := enum:
 g1_player_state := class:
     Player:player
     Hud:g1_player_hud
-    var Charges:[]int = array{}
-    var NextChargeAt:[]float = array{}
-
-# Small helper so each ability key knows which slot it is.
-g1_ability_key := class:
-    Manager:g1_match_manager
-    Slot:int
-    OnPressed(Agent:agent):void = Manager.TryUseAbility(Agent, Slot)
 
 g1_match_manager := class(creative_device):
 
     # ======================= SETTINGS (Details panel) =======================
 
     # ---- Content: your classes and maps ----
+    # The first class is the default for anyone who doesn't pick.
     @editable
     Classes:[]g1_class = array{}
 
     @editable
     Maps:[]g1_map = array{}
 
-    # Class Selector UI device. Its class list should match the Class Designers above.
+    # Class Selector UI device (it lists your Class Designers automatically).
     @editable
     ClassSelectorUI:class_selector_ui_device = class_selector_ui_device{}
-
-    # The 3 ability keys. Place 3 Input Trigger devices, pick a key for each.
-    @editable
-    AbilityKey1:input_trigger_device = input_trigger_device{}
-    @editable
-    AbilityKey2:input_trigger_device = input_trigger_device{}
-    @editable
-    AbilityKey3:input_trigger_device = input_trigger_device{}
 
     # ---- Lobby ----
     # Spawn pads in the lobby / spectator room. New and eliminated players appear here.
@@ -96,11 +82,9 @@ g1_match_manager := class(creative_device):
     @editable
     HalftimeAfterRound:int = 4
 
-    # Class select at the start of the match, and between rounds.
+    # Class pick time at the start of every round. Ends early once everyone has picked.
     @editable
-    FirstClassSelectSeconds:float = 15.0
-    @editable
-    ClassSelectSeconds:float = 10.0
+    ClassSelectSeconds:float = 15.0
 
     @editable
     RoundSeconds:float = 100.0
@@ -115,7 +99,7 @@ g1_match_manager := class(creative_device):
     MatchEndSeconds:float = 10.0
 
     # ---- Capture rules ----
-    # Seconds to capture with 1, 2, and 3+ attackers on the zone.
+    # Seconds to capture with 1, 2, and 3+ attackers in the zone.
     @editable
     CaptureSeconds1:float = 10.0
     @editable
@@ -123,7 +107,7 @@ g1_match_manager := class(creative_device):
     @editable
     CaptureSeconds3:float = 7.0
 
-    # How fast progress drains when no attacker is on the zone (0.01 = 1% per second).
+    # How fast progress drains when no attacker is in the zone (0.01 = 1% per second).
     @editable
     DrainPerSecond:float = 0.01
 
@@ -158,10 +142,12 @@ g1_match_manager := class(creative_device):
     var MatchCount:int = 0
     var RoundPlayers:[]player = array{} # players who started this round on a team
     var Dead:[]player = array{}         # players eliminated this round
+    var Picked:[]player = array{}       # players who picked (or confirmed) a class this round
+    var Placed:[]player = array{}       # players teleported to their side this round
     var Progress:float = 0.0            # capture progress 0.0 to 1.0
+    var CaptureState:int = 0            # 0 idle/draining, 1 capturing, 2 contested
     var TimeLeft:float = 0.0
     var InOvertime:logic = false
-    var Contested:logic = false
     var PhaseEndsAt:float = 0.0
     var ForceStart:logic = false
     var RoundOver:event() = event(){}
@@ -174,18 +160,13 @@ g1_match_manager := class(creative_device):
             for (S : M.DefenderSpawns) { S.Disable() }
             for (B : M.AttackerBarriers) { B.Disable() }
             for (B : M.DefenderBarriers) { B.Disable() }
-            M.CaptureArea.DisallowCapture()
-            M.CaptureArea.Disable()
+            SetZoneVisible(M, false)
         for (S : LobbySpawns):
             S.Enable()
             S.SpawnedEvent.Subscribe(OnLobbySpawn)
 
-        Key1 := g1_ability_key{Manager := Self, Slot := 0}
-        Key2 := g1_ability_key{Manager := Self, Slot := 1}
-        Key3 := g1_ability_key{Manager := Self, Slot := 2}
-        AbilityKey1.PressedEvent.Subscribe(Key1.OnPressed)
-        AbilityKey2.PressedEvent.Subscribe(Key2.OnPressed)
-        AbilityKey3.PressedEvent.Subscribe(Key3.OnPressed)
+        ClassSelectorUI.ClassSelectedEvent.Subscribe(OnClassPicked)
+        ClassSelectorUI.UIClosedEvent.Subscribe(OnClassPicked)
         StartNowButton.InteractedWithEvent.Subscribe(OnStartNow)
 
         GetPlayspace().PlayerAddedEvent().Subscribe(OnPlayerAdded)
@@ -200,6 +181,20 @@ g1_match_manager := class(creative_device):
             RunLobby()
             RunMatch()
 
+    SetZoneVisible(M:g1_map, Visible:logic):void =
+        if (Visible?):
+            M.ZoneMarker.Enable()
+            M.ZoneBeacon.Enable()
+            for (V : M.ZoneEffects):
+                V.Enable()
+                V.BeginForAll()
+        else:
+            M.ZoneMarker.Disable()
+            M.ZoneBeacon.Disable()
+            for (V : M.ZoneEffects):
+                V.EndForAll()
+                V.Disable()
+
     # ======================= PLAYERS JOINING / LEAVING =======================
     OnPlayerAdded(P:player):void =
         if (not States[P]):
@@ -209,7 +204,7 @@ g1_match_manager := class(creative_device):
         # Joined mid-match: join the smaller team and sit out until the next round.
         if (Phase <> g1_phase.Lobby):
             AddToSmallerTeam(P)
-            set Dead += array{P}
+            MarkDead(P)
 
     OnPlayerRemoved(P:player):void =
         var NewStates:[player]g1_player_state = map{}
@@ -218,42 +213,43 @@ g1_match_manager := class(creative_device):
         set States = NewStates
         set RoundPlayers = RoundPlayers.RemoveAllElements(P)
 
-    # Anyone who spawns in the lobby can't be hurt, and watches the spectator camera mid-round.
+    # Anyone who spawns in the lobby can't be hurt. If it happens mid-round, they were eliminated.
     OnLobbySpawn(Agent:agent):void =
         if (Char := Agent.GetFortCharacter[]):
             Char.SetVulnerability(false)
         if (Phase = g1_phase.Live or Phase = g1_phase.RoundEnd):
+            if (P := player[Agent]) { MarkDead(P) }
             SpectatorCamera.AddTo(Agent)
 
+    OnClassPicked(Agent:agent):void =
+        if (Phase = g1_phase.ClassSelect, P := player[Agent], not Picked.Find[P]):
+            set Picked += array{P}
+
     OnStartNow(Agent:agent):void = set ForceStart = true
+
+    MarkDead(P:player):void =
+        if (not Dead.Find[P]) { set Dead += array{P} }
 
     # ======================= LOBBY =======================
     RunLobby()<suspends>:void =
         set Phase = g1_phase.Lobby
         set ForceStart = false
+        set PhaseEndsAt = 0.0
         SpectatorCamera.RemoveFromAll()
         loop:
-            Count := GetPlayspace().GetPlayers().Length
             if (ForceStart?):
                 break
-            if (Count >= MinPlayersToStart):
+            if (GetPlayspace().GetPlayers().Length >= MinPlayersToStart):
                 set PhaseEndsAt = GetSimulationElapsedTime() + LobbyCountdownSeconds
-                # Count down, but stop if players leave.
-                Started := race:
-                    block:
-                        Sleep(LobbyCountdownSeconds)
-                        true
-                    block:
-                        loop:
-                            Sleep(0.5)
-                            if (GetPlayspace().GetPlayers().Length < MinPlayersToStart, not ForceStart?):
-                                break
-                        false
-                    block:
-                        loop:
-                            Sleep(0.2)
-                            if (ForceStart?) { break }
-                        true
+                # Count down; stop if players leave, skip ahead if the Start button is pressed.
+                var Started:logic = false
+                loop:
+                    Sleep(0.2)
+                    if (ForceStart? or GetSimulationElapsedTime() >= PhaseEndsAt):
+                        set Started = true
+                        break
+                    if (GetPlayspace().GetPlayers().Length < MinPlayersToStart):
+                        break
                 set PhaseEndsAt = 0.0
                 if (Started?) { break }
             Sleep(0.5)
@@ -262,7 +258,7 @@ g1_match_manager := class(creative_device):
     RunMatch()<suspends>:void =
         Teams := GetPlayspace().GetTeamCollection().GetTeams()
         if (Teams.Length < 2):
-            Print("G1: The island needs 2 teams. Set Island Settings > Team Settings > Teams to 2.")
+            Print("G1: The island needs 2 teams. Set Island Settings > Teams to 2.")
             Sleep(5.0)
             return
         if (Maps.Length = 0):
@@ -275,6 +271,8 @@ g1_match_manager := class(creative_device):
         set Score = array{0, 0}
         set AttackingTeam = 0
         set RoundNumber = 0
+        SetBannerForAll("MATCH START", "First to {RoundsToWin} rounds")
+        Sleep(2.0)
 
         loop:
             set RoundNumber += 1
@@ -283,12 +281,12 @@ g1_match_manager := class(creative_device):
             if ((Score[Winner] or 0) >= RoundsToWin):
                 ShowMatchEnd(Winner)
                 break
-            ShowRoundEnd(Winner)
+            Sleep(RoundEndSeconds)
             if (RoundNumber = HalftimeAfterRound):
                 set AttackingTeam = 1 - AttackingTeam
                 SetBannerForAll("HALFTIME", "Switching sides")
                 Sleep(HalftimeSeconds)
-                ClearBannerForAll()
+            ClearBannerForAll()
 
         if (EndGameAfterMatch?):
             Winners := for (P : GetPlayspace().GetPlayers(), TeamIndexOf[P] = WinnerOfMatch()) { P }
@@ -305,52 +303,61 @@ g1_match_manager := class(creative_device):
         Map := Maps[MapIndex] or Maps[0] or g1_map{}
         set RoundOver = event(){}
 
-        # ---------- CLASS SELECT ----------
+        # ---------- CLASS PICK ----------
         set Phase = g1_phase.ClassSelect
         set Dead = array{}
         set Placed = array{}
+        set Picked = array{}
         set Progress = 0.0
+        set CaptureState = 0
         set InOvertime = false
-        set Contested = false
         SpectatorCamera.RemoveFromAll()
-        ClearBannerForAll()
+        SetBannerForAll("PICK YOUR CLASS", "Round {RoundNumber}")
         for (B : Map.AttackerBarriers) { B.Enable() }
         for (B : Map.DefenderBarriers) { B.Enable() }
-        Map.CaptureArea.Reset()
-        Map.CaptureArea.DisallowCapture()
-        Map.CaptureArea.Enable()
+        SetZoneVisible(Map, true)
 
         # Everyone on a team takes part in this round.
         set RoundPlayers = for (P : GetPlayspace().GetPlayers(), TeamIndexOf[P] >= 0) { P }
 
-        SelectTime := if (RoundNumber = 1) then FirstClassSelectSeconds else ClassSelectSeconds
-        set PhaseEndsAt = GetSimulationElapsedTime() + SelectTime
+        set PhaseEndsAt = GetSimulationElapsedTime() + ClassSelectSeconds
         for (P : RoundPlayers):
             PlaceAtSideSpawn(P, Map)
             ClassSelectorUI.Show(P)
-        # Keep retrying anyone who was still dead/respawning when we teleported.
-        race:
-            Sleep(SelectTime)
-            loop:
-                Sleep(1.0)
-                for (P : RoundPlayers, not IsAtSide[P]):
-                    PlaceAtSideSpawn(P, Map)
+        # Wait for the timer, or until everyone has picked. Keep retrying anyone
+        # who was still respawning when we teleported.
+        var LastCount:int = -1
+        loop:
+            Sleep(0.25)
+            for (P : RoundPlayers, not Placed.Find[P]):
+                PlaceAtSideSpawn(P, Map)
+            if (RoundPlayers.Length > 0, AllPicked[], PhaseEndsAt - GetSimulationElapsedTime() > 3.0):
+                # Everyone's ready: short 3-2-1 instead of waiting out the timer.
+                set PhaseEndsAt = GetSimulationElapsedTime() + 3.0
+            Remaining := PhaseEndsAt - GetSimulationElapsedTime()
+            if (Remaining <= 0.0):
+                break
+            Count := Ceil[Remaining] or 0
+            if (Count <= 3 and Count <> LastCount):
+                set LastCount = Count
+                SetBannerForAll("{Count}", "Get ready")
 
         # ---------- ROUND START ----------
         set Phase = g1_phase.Live
         set TimeLeft = RoundSeconds
         set PhaseEndsAt = 0.0
         for (P : RoundPlayers):
-            PlaceAtSideSpawn(P, Map) # last chance for late respawns; no-op if already placed
+            PlaceAtSideSpawn(P, Map) # last chance for late respawns; does nothing if already placed
             GiveLoadout(P)
             if (Char := P.GetFortCharacter[]):
                 Char.SetVulnerability(true)
             spawn{ WatchElimination(P, RoundOver) }
         for (B : Map.AttackerBarriers) { B.Disable() }
         for (B : Map.DefenderBarriers) { B.Disable() }
-        Map.CaptureArea.ActivateObjectivePulse()
-        SetBannerForAll("ROUND {RoundNumber}", "GO!")
-        spawn{ ClearBannerAfter(2.0) }
+        for (P : RoundPlayers, TeamIndexOf[P] = AttackingTeam):
+            Map.ZoneMarker.ActivateObjectivePulse(P)
+        SetBannerForAll("GO!", "")
+        spawn{ ClearBannerAfter(1.5) }
 
         # ---------- LIVE ----------
         var Winner:int = 0
@@ -362,7 +369,6 @@ g1_match_manager := class(creative_device):
             Now := GetSimulationElapsedTime()
             Dt := Now - LastTime
             set LastTime = Now
-            TickAbilities(Now)
 
             Defending := 1 - AttackingTeam
             AtkTotal := CountOnTeam(AttackingTeam, false)
@@ -383,11 +389,14 @@ g1_match_manager := class(creative_device):
             # Capture progress.
             AtkInZone := CountInZone(Map, AttackingTeam)
             DefInZone := CountInZone(Map, Defending)
-            set Contested = logic{AtkInZone > 0 and DefInZone > 0}
-            if (AtkInZone > 0 and DefInZone = 0):
+            if (AtkInZone > 0 and DefInZone > 0):
+                set CaptureState = 2
+            else if (AtkInZone > 0):
+                set CaptureState = 1
                 CapSeconds := if (AtkInZone >= 3) then CaptureSeconds3 else if (AtkInZone = 2) then CaptureSeconds2 else CaptureSeconds1
                 set Progress = Min(1.0, Progress + Dt / Max(CapSeconds, 0.1))
-            else if (AtkInZone = 0):
+            else:
+                set CaptureState = 0
                 set Progress = Max(0.0, Progress - DrainPerSecond * Dt)
             if (Progress >= 1.0):
                 set Winner = AttackingTeam
@@ -411,27 +420,29 @@ g1_match_manager := class(creative_device):
         # ---------- ROUND OVER ----------
         set Phase = g1_phase.RoundEnd
         RoundOver.Signal()
-        Map.CaptureArea.DeactivateObjectivePulse()
-        Map.CaptureArea.Disable()
+        for (P : RoundPlayers):
+            Map.ZoneMarker.DeactivateObjectivePulse(P)
+        SetZoneVisible(Map, false)
         for (P : GetPlayspace().GetPlayers()):
             if (Char := P.GetFortCharacter[]):
                 Char.SetVulnerability(false)
         RoundWinners := for (P : RoundPlayers, TeamIndexOf[P] = Winner) { P }
         if (FirstRoundWinner := RoundWinners[0]):
             RoundWinScore.Activate(FirstRoundWinner)
-        WinnerName := TeamName(Winner)
-        Side := if (Winner = AttackingTeam) then "ATTACKERS" else "DEFENDERS"
-        SetBannerForAll("{WinnerName} WINS THE ROUND", "{Side}: {Reason}")
+        # Each player sees "ROUND WON" or "ROUND LOST" from their own point of view.
+        for (P -> State : States):
+            MyTeam := TeamIndexOf[P] or -1
+            Title := if (MyTeam = Winner) then "ROUND WON" else if (MyTeam < 0) then "{TeamName(Winner)} WINS THE ROUND" else "ROUND LOST"
+            State.Hud.SetBanner(Title, Reason)
         Winner
-
-    ShowRoundEnd(Winner:int)<suspends>:void =
-        Sleep(RoundEndSeconds)
-        ClearBannerForAll()
 
     ShowMatchEnd(Winner:int)<suspends>:void =
         set Phase = g1_phase.MatchEnd
         Sleep(RoundEndSeconds)
-        SetBannerForAll("{TeamName(Winner)} WINS THE MATCH", "{Score[0] or 0} - {Score[1] or 0}")
+        for (P -> State : States):
+            MyTeam := TeamIndexOf[P] or -1
+            Title := if (MyTeam = Winner) then "VICTORY" else if (MyTeam < 0) then "{TeamName(Winner)} WINS" else "DEFEAT"
+            State.Hud.SetBanner(Title, "{TeamName(0)} {Score[0] or 0} - {Score[1] or 0} {TeamName(1)}")
         Sleep(MatchEndSeconds)
         ClearBannerForAll()
 
@@ -446,17 +457,21 @@ g1_match_manager := class(creative_device):
                 ThisRound.Await()
                 block:
                     Char.EliminatedEvent().Await()
-                    set Dead += array{P}
+                    MarkDead(P)
                     if (State := States[P]):
-                        State.Hud.SetBanner("ELIMINATED", "Wait for the next round")
+                        State.Hud.SetBanner("ELIMINATED", "You'll be back next round")
                         spawn{ ClearPlayerBannerAfter(State, 3.0) }
 
     ClearPlayerBannerAfter(State:g1_player_state, Seconds:float)<suspends>:void =
         Sleep(Seconds)
         if (Phase = g1_phase.Live) { State.Hud.ClearBanner() }
 
+    AllPicked()<transacts><decides>:void =
+        NotPicked := for (P : RoundPlayers, not Picked.Find[P]) { P }
+        NotPicked.Length = 0
+
     # ======================= TEAMS =======================
-    # 0 or 1 for the two teams, -1 if not on one.
+    # 0 or 1 for the two teams, -1 if on some other team. Fails if not on a team.
     TeamIndexOf(P:agent)<transacts><decides>:int =
         Teams := GetPlayspace().GetTeamCollection().GetTeams()
         T := GetPlayspace().GetTeamCollection().GetTeam[P]
@@ -479,34 +494,42 @@ g1_match_manager := class(creative_device):
         Smaller := if ((Counts[1] or 0) < (Counts[0] or 0)) then 1 else 0
         if (Team := Teams[Smaller], GetPlayspace().GetTeamCollection().AddToTeam[P, Team]) {}
 
-    # Players of a team in this round. Alive=true counts only those still alive.
+    IsAlive(P:player)<transacts><decides>:void =
+        not Dead.Find[P]
+        Char := P.GetFortCharacter[]
+        Char.IsActive[]
+
+    # Players of a team in this round. AliveOnly=true counts only those still alive.
     CountOnTeam(Team:int, AliveOnly:logic)<transacts>:int =
         var N:int = 0
         for (P : RoundPlayers, TeamIndexOf[P] = Team):
             if (AliveOnly?):
-                if (not Dead.Find[P], Char := P.GetFortCharacter[], Char.IsActive[]):
-                    set N += 1
+                if (IsAlive[P]) { set N += 1 }
             else:
                 set N += 1
         N
 
+    # Alive players of a team standing in the zone (measured from the map's Zone Marker).
     CountInZone(Map:g1_map, Team:int)<transacts>:int =
+        Center := Map.ZoneMarker.GetTransform().Translation
+        Radius := Map.ZoneRadiusMeters * 100.0
+        Height := Map.ZoneHeightMeters * 100.0
         var N:int = 0
-        for (P : RoundPlayers, TeamIndexOf[P] = Team, not Dead.Find[P], Map.CaptureArea.IsInArea[P]):
-            set N += 1
+        for (P : RoundPlayers, TeamIndexOf[P] = Team, IsAlive[P], Char := P.GetFortCharacter[]):
+            Pos := Char.GetTransform().Translation
+            Dz := Pos.Z - Center.Z
+            if (DistanceXY(Pos, Center) <= Radius, Dz <= Height, Dz >= -Height):
+                set N += 1
         N
 
     # ======================= SPAWNING =======================
-    var Placed:[]player = array{}
-
-    IsAtSide(P:player)<transacts><decides>:void = Placed.Find[P]
-
     # Teleports a player to a free pad on their side (or respawns them there if they are dead).
     PlaceAtSideSpawn(P:player, Map:g1_map):void =
         if (Placed.Find[P]):
             return
         Team := TeamIndexOf[P] or -1
-        if (Team < 0) { return }
+        if (Team < 0):
+            return
         Pads := if (Team = AttackingTeam) then Map.AttackerSpawns else Map.DefenderSpawns
         if (Pads.Length = 0):
             Print("G1: Map '{Map.Name}' has no spawn pads for one side.")
@@ -523,16 +546,14 @@ g1_match_manager := class(creative_device):
                     Char.SetVulnerability(false)
                     Char.SetHealth(Char.GetMaxHealth())
                     Char.SetShield(Char.GetMaxShield())
-                    MarkPlaced(P)
+                    set Placed += array{P}
             else:
                 P.Respawn(Spot, PadTransform.Rotation)
-                MarkPlaced(P)
-
-    MarkPlaced(P:player):void =
-        if (not Placed.Find[P]) { set Placed += array{P} }
+                set Placed += array{P}
 
     SendEveryoneToLobby():void =
         set Placed = array{}
+        set RoundPlayers = array{}
         var I:int = 0
         for (P : GetPlayspace().GetPlayers()):
             if (Pad := LobbySpawns[Mod[I, Max(LobbySpawns.Length, 1)]]):
@@ -552,67 +573,9 @@ g1_match_manager := class(creative_device):
     GiveLoadout(P:player):void =
         if (Class := Classes[ClassIndexOf(P)]):
             for (G : Class.Loadout) { G.GrantItem(P) }
-            for (A : Class.Abilities, A.GiveAtRoundStart?):
-                for (G : A.GrantItems) { G.GrantItem(P) }
-            if (Char := P.GetFortCharacter[]):
-                Char.SetHealth(Char.GetMaxHealth())
-                Char.SetShield(Char.GetMaxShield())
-            ResetAbilities(P, Class)
-
-    # ======================= ABILITIES =======================
-    ResetAbilities(P:player, Class:g1_class):void =
-        if (State := States[P]):
-            Now := GetSimulationElapsedTime()
-            set State.Charges = for (A : Class.Abilities):
-                if (A.ReadyAtRoundStart?) then A.Charges else 0
-            set State.NextChargeAt = for (A : Class.Abilities):
-                if (A.ReadyAtRoundStart?) then 0.0 else Now + A.CooldownSeconds
-
-    # Gives back charges whose cooldown is over.
-    TickAbilities(Now:float):void =
-        for (P -> State : States, Class := Classes[ClassIndexOf(P)]):
-            for (I -> A : Class.Abilities, Charges := State.Charges[I], Charges < A.Charges, Next := State.NextChargeAt[I], Now >= Next):
-                NewCharges := Charges + 1
-                if (set State.Charges[I] = NewCharges) {}
-                NewNext := if (NewCharges < A.Charges) then Now + A.CooldownSeconds else 0.0
-                if (set State.NextChargeAt[I] = NewNext) {}
-
-    TryUseAbility(Agent:agent, Slot:int):void =
-        if:
-            Phase = g1_phase.Live
-            P := player[Agent]
-            RoundPlayers.Find[P]
-            not Dead.Find[P]
-            State := States[P]
-            Class := Classes[ClassIndexOf(P)]
-            Ability := Class.Abilities[Slot]
-            not Ability.GiveAtRoundStart?
-            Charges := State.Charges[Slot]
-            Charges > 0
-            set State.Charges[Slot] = Charges - 1
-        then:
-            # If it was full, start the cooldown now.
-            if (Charges = Ability.Charges, set State.NextChargeAt[Slot] = GetSimulationElapsedTime() + Ability.CooldownSeconds) {}
-            UseAbility(P, Ability)
-
-    UseAbility(P:player, Ability:g1_ability):void =
-        for (G : Ability.GrantItems) { G.GrantItem(P) }
-        if (Ability.HealHealth > 0.0 or Ability.HealShield > 0.0):
-            if (Char := P.GetFortCharacter[]):
-                HealOne(Char, Ability)
-                if (Ability.HealRadiusMeters > 0.0, MyTeam := TeamIndexOf[P]):
-                    MyPos := Char.GetTransform().Translation
-                    for (Other : RoundPlayers, Other <> P, TeamIndexOf[Other] = MyTeam, not Dead.Find[Other], OtherChar := Other.GetFortCharacter[]):
-                        if (Distance(MyPos, OtherChar.GetTransform().Translation) <= Ability.HealRadiusMeters * 100.0):
-                            HealOne(OtherChar, Ability)
-        Ability.SpeedBoost.Activate(P)
-        for (T : Ability.Triggers) { T.Trigger(P) }
-
-    HealOne(Char:fort_character, Ability:g1_ability):void =
-        if (Ability.HealHealth > 0.0):
-            Char.SetHealth(Min(Char.GetMaxHealth(), Char.GetHealth() + Ability.HealHealth))
-        if (Ability.HealShield > 0.0):
-            Char.SetShield(Min(Char.GetMaxShield(), Char.GetShield() + Ability.HealShield))
+        if (Char := P.GetFortCharacter[]):
+            Char.SetHealth(Char.GetMaxHealth())
+            Char.SetShield(Char.GetMaxShield())
 
     # ======================= HUD =======================
     SetBannerForAll(Title:string, Subtitle:string):void =
@@ -623,67 +586,63 @@ g1_match_manager := class(creative_device):
 
     HudLoop()<suspends>:void =
         loop:
-            Sleep(0.25)
+            Sleep(0.2)
             Now := GetSimulationElapsedTime()
-            # Cooldowns also tick outside the live loop (cheap; keeps the HUD honest).
-            if (Phase <> g1_phase.Live) { TickAbilities(Now) }
             for (P -> State : States):
                 UpdateHud(P, State, Now)
+
+    # "O O O x x": O = alive, x = eliminated.
+    Pips(Alive:int, Total:int)<transacts>:string =
+        var Line:string = ""
+        for (I := 0..Total - 1):
+            if (I < Alive):
+                set Line += "O "
+            else:
+                set Line += "x "
+        Line
 
     UpdateHud(P:player, State:g1_player_state, Now:float):void =
         Hud := State.Hud
         if (Phase = g1_phase.Lobby):
-            Hud.SetScore("PROJECT G1")
             Count := GetPlayspace().GetPlayers().Length
+            Hud.SetScores("-", "-")
             if (PhaseEndsAt > 0.0):
-                Hud.SetPhase("Match starts in {FormatTime(PhaseEndsAt - Now)}")
+                Hud.SetTimer(FormatTime(PhaseEndsAt - Now))
+                Hud.SetPhase("MATCH STARTING")
             else:
-                Hud.SetPhase("Waiting for players ({Count}/{MinPlayersToStart})")
-            Hud.SetSide("")
-            Hud.SetCapture("")
-            Hud.SetAbilities("")
+                Hud.SetTimer("--:--")
+                Hud.SetPhase("WAITING FOR PLAYERS  {Count}/{MinPlayersToStart}")
+            Hud.SetPips("", "")
+            Hud.SetCapture(false, 0.0, 0)
+            Hud.SetClass("")
             return
 
-        Hud.SetScore("{TeamName(0)} {Score[0] or 0}   -   {Score[1] or 0} {TeamName(1)}")
-        MyTeam := TeamIndexOf[P] or -1
-        Role := if (MyTeam < 0) then "SPECTATING" else if (MyTeam = AttackingTeam) then "ATTACKING" else "DEFENDING"
-        AtkAlive := CountOnTeam(AttackingTeam, true)
-        DefAlive := CountOnTeam(1 - AttackingTeam, true)
-        MapName := (Maps[MapIndex] or g1_map{}).Name
+        MyTeam := TeamIndexOf[P] or 0
+        EnemyTeam := 1 - MyTeam
+        Hud.SetScores("{TeamName(MyTeam)}  {Score[MyTeam] or 0}", "{Score[EnemyTeam] or 0}  {TeamName(EnemyTeam)}")
+        Hud.SetPips(Pips(CountOnTeam(MyTeam, true), CountOnTeam(MyTeam, false)), Pips(CountOnTeam(EnemyTeam, true), CountOnTeam(EnemyTeam, false)))
+        Role := if (MyTeam = AttackingTeam) then "ATTACKING" else "DEFENDING"
+        ClassName := (Classes[ClassIndexOf(P)] or g1_class{}).Name
 
         case (Phase):
             g1_phase.ClassSelect =>
-                Hud.SetPhase("ROUND {RoundNumber}  |  Pick your class  {FormatTime(PhaseEndsAt - Now)}")
-                Hud.SetSide("You are {Role} on {MapName}")
-                Hud.SetCapture("")
+                Hud.SetTimer(FormatTime(PhaseEndsAt - Now))
+                Hud.SetPhase("ROUND {RoundNumber}  -  {Role}  -  {Picked.Length}/{RoundPlayers.Length} READY")
+                Hud.SetCapture(false, 0.0, 0)
+                Hud.SetClass(ClassName)
             g1_phase.Live =>
-                TimerText := if (InOvertime?) then "OVERTIME" else FormatTime(TimeLeft)
-                Hud.SetPhase("ROUND {RoundNumber}  |  {TimerText}")
-                Hud.SetSide("You are {Role}   |   {AtkAlive} ATK vs {DefAlive} DEF")
-                Percent := Floor[Progress * 100.0] or 0
-                Extra := if (Contested?) then "  CONTESTED" else ""
-                Hud.SetCapture("CAPTURE {Percent}%{Extra}")
+                if (InOvertime?):
+                    Hud.SetTimer("OT")
+                    Hud.SetPhase("OVERTIME  -  {Role}")
+                else:
+                    Hud.SetTimer(FormatTime(TimeLeft))
+                    Hud.SetPhase("ROUND {RoundNumber}  -  {Role}")
+                Hud.SetCapture(true, Progress, CaptureState)
+                Hud.SetClass(ClassName)
             _ =>
                 Hud.SetPhase("ROUND {RoundNumber}")
-                Hud.SetSide("")
-                Hud.SetCapture("")
-
-        Hud.SetAbilities(AbilityLine(P, State, Now))
-
-    AbilityLine(P:player, State:g1_player_state, Now:float)<transacts>:string =
-        if (Phase = g1_phase.Lobby or Phase = g1_phase.MatchEnd):
-            return ""
-        Class := Classes[ClassIndexOf(P)] or g1_class{}
-        var Line:string = "{Class.Name}"
-        for (I -> A : Class.Abilities):
-            if (A.GiveAtRoundStart?):
-                set Line += "\n[{I + 1}] {A.Name}"
-            else:
-                Charges := State.Charges[I] or 0
-                Next := State.NextChargeAt[I] or 0.0
-                Status := if (Charges > 0) then (if (A.Charges > 1) then "READY x{Charges}" else "READY") else FormatTime(Next - Now)
-                set Line += "\n[{I + 1}] {A.Name}  {Status}"
-        Line
+                Hud.SetCapture(false, 0.0, 0)
+                Hud.SetClass("")
 
     FormatTime(Seconds:float)<transacts>:string =
         Total := Ceil[Max(Seconds, 0.0)] or 0
