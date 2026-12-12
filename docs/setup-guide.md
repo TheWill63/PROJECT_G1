@@ -6,7 +6,7 @@ Everything below is built-in UEFN devices plus three Verse files. The Verse file
 
 ## 1. Copy the Verse files and build
 
-1. Copy everything in the repo's `verse/` folder into your project's Verse folder (in UEFN: **Verse > Explore Verse Files** opens it, or open the **Verse Explorer** panel).
+1. Copy everything in the repo's `verse/` folder into your project's `Content` folder (`Documents\Fortnite Projects\PROJECT_G1\Content\`). This is already done on your PC.
    - `g1_config.verse` (what a class, ability and map are)
    - `g1_hud.verse` (the on-screen HUD)
    - `g1_match_manager.verse` (the game itself)
