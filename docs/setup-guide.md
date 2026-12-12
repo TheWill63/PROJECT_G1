@@ -48,15 +48,15 @@ Build a small sealed room away from the map. Players wait here before the match,
 2. Put it in the match manager's **ClassSelectorUI** slot.
 3. Make your classes: see `class-guide.md`. Placeholder classes are fine.
 
-## 6. Maps
+## 5. Maps
 
 See `map-guide.md`. Each map is one entry in the match manager's **Maps** list.
 
-## 7. HUD Controller (clean up Fortnite's HUD)
+## 6. HUD Controller (clean up Fortnite's HUD)
 
 Place a **HUD Controller** device and hide what a tactical shooter doesn't need: build menu, resources, and the storm/minimap info if you want. Keep health, shield, ammo and the elimination feed.
 
-## 8. Lighting
+## 7. Lighting
 
 The map's look is your call, but here's a good starting setup for a readable competitive map. Readability (seeing enemies clearly) matters more than mood.
 
@@ -66,7 +66,7 @@ The map's look is your call, but here's a good starting setup for a readable com
 4. Inside rooms, add a few **lights** so nobody can hide in a dark corner.
 5. Test: stand at each spawn and look down each lane. If a player-sized prop is hard to see at 25 tiles, brighten it up.
 
-## 9. Test it
+## 8. Test it
 
 1. Set **MinPlayersToStart** to 1 and launch a session.
 2. You spawn in the lobby. Press the Start button (or wait for the countdown).
