@@ -8,23 +8,27 @@ For layout rules of thumb (zone size, spawn distances, lanes), see section 5 of 
 
 | Device | How many | Notes |
 | --- | --- | --- |
-| **Capture Area** | 1 | Put it on the zone. Its **radius and height** are the zone's size. Leave its scoring settings alone: the game turns its own scoring off and runs the capture itself. |
-| **Player Spawn Pad** (attacker side) | 5 | One per player. Set them to **disabled at game start**. They're just markers: the game teleports players onto them. |
+| **Map Indicator** | 1 | Put it at the **center of the zone**. It shows the objective marker on screen and on the minimap, and the game measures the zone from it. |
+| **Player Spawn Pad** (attacker side) | 5 | One per player. Set **Enabled During Phase** to **None**. They're just markers: the game teleports players onto them. |
 | **Player Spawn Pad** (defender side) | 5 | Same. |
-| **Barrier** (attacker side) | 1 or more | Blocks the attacker spawn exit during class select. Make it cover every way out. |
+| **Barrier** (attacker side) | 1 or more | Seals the attacker spawn during class select. Cover every way out. |
 | **Barrier** (defender side) | 1 or more | Same for defenders. |
+| **Beacon** (optional) | 1 | At the zone center. A light beam so everyone can find the zone. Turned on only during rounds. |
+| **VFX Creator** (optional) | any | A ring or glow around the zone. Turned on only during rounds. |
 
-"Attacker side" means where whoever is attacking that round starts. At halftime the TEAMS swap, the spawns stay put. You never need to move anything.
+The zone is a circle around the Map Indicator. Its size is set in the map entry (**ZoneRadiusMeters**, default 10 m, about 2 tiles; **ZoneHeightMeters**, how far above/below counts). Mark it on the floor however you like (colored floor, a ring of props) so players can see the edge. Don't use a Capture Area device: the game doesn't need one.
+
+"Attacker side" means where whoever is attacking that round starts. At halftime the TEAMS swap, the spawns stay put.
 
 ## Hooking the map up
 
 1. Select **g1_match_manager**. Find **Maps**, click **+**.
 2. Fill in the new entry:
-   - **Name**: shows on the HUD during class select.
-   - **CaptureArea**: pick the Capture Area.
-   - **AttackerSpawns**: click + for each attacker pad and pick it.
-   - **DefenderSpawns**: same for defender pads.
-   - **AttackerBarriers** / **DefenderBarriers**: pick the barriers.
+   - **Name**: shows nowhere important yet, but name it.
+   - **ZoneMarker**: the Map Indicator. **ZoneRadiusMeters / ZoneHeightMeters**: zone size.
+   - **ZoneBeacon / ZoneEffects**: optional visuals.
+   - **AttackerSpawns / DefenderSpawns**: click + for each pad.
+   - **AttackerBarriers / DefenderBarriers**: the barriers.
 3. Launch a session and run one round on it.
 
 ## Rules so you don't break anything
@@ -33,8 +37,8 @@ For layout rules of thumb (zone size, spawn distances, lanes), see section 5 of 
 2. **Barriers must fully close the spawn.** If there's a gap, people can leave during class select.
 3. **Leave space above each spawn pad.** Players are teleported about 1 m above the pad. A low ceiling right over a pad can make the teleport fail.
 4. **Keep the map away from the lobby.** The lobby is where eliminated players wait. It should be sealed and out of sight.
-5. **One Capture Area per map.** Don't reuse another map's devices in a new map's entry.
-6. **Rename devices in the Outliner** (e.g. `Map1_AtkSpawn_1`, `Map1_Zone`). With several maps it's the only way to tell them apart.
+5. **One zone marker per map.** Don't reuse another map's devices in a new map's entry.
+6. **Rename devices in the Outliner** (e.g. `Map1_AtkSpawn_1`, `Map1_ZoneMarker`). With several maps it's the only way to tell them apart.
 
 ## More maps
 
@@ -45,4 +49,5 @@ Each map is just another entry in **Maps**. Build it in another part of the isla
 - [ ] 1 player, MinPlayersToStart = 1: spawn, barriers hold, barriers drop, capture works
 - [ ] Both sides: play to halftime (or temporarily set HalftimeAfterRound to 1) and check you land on the other side
 - [ ] Run each lane from attacker spawn to zone with a stopwatch
+- [ ] Walk the zone edge and check CAPTURING starts and stops where the floor marking is (adjust ZoneRadiusMeters)
 - [ ] 2 players: elimination ends the round, contested capture pauses, overtime works

@@ -2,12 +2,12 @@
 
 This is the one-time setup that makes the game playable. After this, adding classes and maps is just filling in lists (see `class-guide.md` and `map-guide.md`).
 
-Everything below is built-in UEFN devices plus three Verse files. The Verse files do the parts devices can't: the round loop, the capture rules (contested, drain, overtime), abilities with cooldowns, side swap, and the HUD.
+Everything below is built-in UEFN devices plus three Verse files. The Verse files do the parts devices can't: the round loop, the capture rules (contested, drain, overtime), class pick every round, side swap, and the HUD.
 
 ## 1. Copy the Verse files and build
 
 1. Copy everything in the repo's `verse/` folder into your project's `Content` folder (`Documents\Fortnite Projects\PROJECT_G1\Content\`). This is already done on your PC.
-   - `g1_config.verse` (what a class, ability and map are)
+   - `g1_config.verse` (what a class and a map are)
    - `g1_hud.verse` (the on-screen HUD)
    - `g1_match_manager.verse` (the game itself)
 2. In UEFN click **Verse > Build Verse Code** (or the Build button in the toolbar). It should finish with no red errors.
@@ -44,13 +44,9 @@ Build a small sealed room away from the map. Players wait here before the match,
 
 ## 4. Classes
 
-1. Place one **Class Selector UI** device. Add your classes to its list (it uses the Class Designers). Turn OFF any "respawn on class change" style option, if it has one: the game teleports players itself.
+1. Place one **Class Selector UI** device. It lists your Class Designers automatically. Set its popup to **manually only** (the game opens it each round), auto-select to **15 s**, and turn off any respawn-on-class-change option.
 2. Put it in the match manager's **ClassSelectorUI** slot.
 3. Make your classes: see `class-guide.md`. Placeholder classes are fine.
-
-## 5. Ability keys
-
-Place three **Input Trigger** devices. Pick a different input for each (whatever feels right, for example the ones labeled for abilities or custom actions). Put them in **AbilityKey1**, **AbilityKey2**, **AbilityKey3**. Every class's ability slot 1 uses key 1, and so on.
 
 ## 6. Maps
 
@@ -74,9 +70,9 @@ The map's look is your call, but here's a good starting setup for a readable com
 
 1. Set **MinPlayersToStart** to 1 and launch a session.
 2. You spawn in the lobby. Press the Start button (or wait for the countdown).
-3. You're teleported to a spawn behind a barrier and the class menu opens. Pick a class.
-4. The barrier drops, you get your loadout, and the timer runs. Stand on the zone and watch CAPTURE % rise.
-5. Capture, and you should see "BLUE WINS THE ROUND". Keep going to check halftime (after round 4) and match end.
+3. You're teleported into your spawn behind a barrier and the class menu opens. Pick a class: the timer should drop to 3-2-1.
+4. The barrier drops, you get your kit, and the timer runs. Stand in the zone and watch the capture bar fill.
+5. Capture, and you should see "ROUND WON". Keep going to check halftime (after round 4) and match end.
 
 With 2+ players, also test: eliminations ending a round, contested capture, overtime (be on the zone when the timer hits 0), and late join.
 
@@ -90,9 +86,9 @@ With 2+ players, also test: eliminations ending a round, contested capture, over
 | LobbyCountdownSeconds | 20 | |
 | RoundsToWin | 5 | |
 | HalftimeAfterRound | 4 | Sides swap after this round |
-| FirstClassSelectSeconds / ClassSelectSeconds | 15 / 10 | Class select time, first round / later rounds |
+| ClassSelectSeconds | 15 | Class pick time each round (drops to 3-2-1 once everyone has picked) |
 | RoundSeconds | 100 | |
-| CaptureSeconds1/2/3 | 10 / 8 / 7 | Capture time with 1, 2, 3+ attackers on the zone |
+| CaptureSeconds1/2/3 | 10 / 8 / 7 | Capture time with 1, 2, 3+ attackers in the zone |
 | DrainPerSecond | 0.01 | Capture progress lost per second with no attacker on the zone |
 | OvertimeGraceSeconds | 1 | Overtime ends after the zone is empty of attackers this long |
 | TeamNames | BLUE, RED | Shown on the HUD |
