@@ -30,7 +30,7 @@ The first class in the list is the default for anyone who doesn't pick.
 
 Ammo is kept low on purpose (about 2-3 reloads per gun).
 | Soldier (slot 2) | Common Assault Rifle, Frag Grenade x2, Bandages x4, Common Pistol |
-| Juggernaut (slot 3) | Common Hammer Assault Rifle, Shield Keg, Jr. Shield Bubble x2, Chug Splash x4 |
+| Juggernaut (slot 3) | Common Hammer Assault Rifle, Shield Keg, Bubble Shield x2 (Jr. Shield Bubble isn't available in UEFN), Chug Splash x4 |
 
 ## Class picking in a match
 
