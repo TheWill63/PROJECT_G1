@@ -27,6 +27,7 @@ Select **IslandSettings** in the Outliner and set:
 | Spawn Limit | Infinite | Verse handles "1 life per round". Eliminated players respawn in the lobby. |
 | Respawn Time | 2 | Short, so eliminated players get to the lobby quickly |
 | Allow Building | None | Tactical game |
+| Environment / structure damage | Off | Map structures and props can't be destroyed |
 | Eliminated Player's Items | Delete | Nobody picks up the enemy's kit |
 | Keep Items When Respawning | Off | Fresh inventory every round (the loadout granter gives it back) |
 | Friendly Fire | Off | |
@@ -90,7 +91,8 @@ With 2+ players, also test: eliminations ending a round, contested capture pausi
 | StormHoldSeconds | 20 | When the "STORM CLOSING" warning shows (match it to the storm device's wait time) |
 | CaptureSeconds1/2/3 | 10 / 8 / 7 | Capture time with 1, 2, 3+ teammates in the zone (enemy in the zone pauses it) |
 | DrainPerSecond | 0.01 | A team's progress lost per second while none of them are in the zone |
-| Sound slots | empty | Audio Player devices for countdown, go, round win/lose, match win/lose, eliminated, storm, capture |
+| CommonLoadout | empty | Granters every player gets each round after their kit (the pickaxe goes here) |
+| Sound slots | empty | Audio Player devices for countdown, go, round win/lose, match win/lose, eliminated, storm, enemy-at-75% warning |
 | TeamNames | BLUE, RED | Shown on the HUD |
 | EndGameAfterMatch | off | Off: back to the lobby for another match. On: the End Game device ends the session. |
 | RoundWinScore | empty | Optional Score Manager: gives the round winners a point on Fortnite's scoreboard |
