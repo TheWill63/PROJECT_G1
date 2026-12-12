@@ -20,7 +20,8 @@ g1_class := class<concrete>:
     Name:string = "New Class"
 
     # The Class Designer device for this class. Set its stats there.
-    # Leave the Class Designer's own starting items EMPTY; the Loadout below gives the items.
+    # Tip: also add the kit's items to the Class Designer's inventory so the class menu shows them.
+    # The first Loadout granter clears the inventory at round start, so nobody ends up with doubles.
     @editable
     ClassDesigner:class_designer_device = class_designer_device{}
 
@@ -62,19 +63,27 @@ g1_map := class<concrete>:
     @editable
     ZoneEffects:[]vfx_creator_device = array{}
 
+    # ---- The storm ----
+    # Optional: a Basic Storm Controller centered on the zone. The game starts it when a round
+    # starts and removes it when the round ends. Set it up in the device:
+    #   Generate Storm On Game Start = No, wait 20 s, then shrink slowly toward the zone, 2 damage per tick.
+    @editable
+    Storm:basic_storm_controller_device = basic_storm_controller_device{}
+
     # ---- Spawns ----
-    # Player Spawn Pads where the ATTACKING team starts each round (5 = one per player).
+    # Two spawn sides. Teams swap sides every round.
+    # Player Spawn Pads on SIDE A (5 = one per player).
     # Set "Enabled During Phase" to "None": the game teleports players here, Fortnite never spawns anyone here.
     @editable
-    AttackerSpawns:[]player_spawner_device = array{}
+    SideASpawns:[]player_spawner_device = array{}
 
-    # Same for the DEFENDING team.
+    # Same for SIDE B.
     @editable
-    DefenderSpawns:[]player_spawner_device = array{}
+    SideBSpawns:[]player_spawner_device = array{}
 
-    # Barriers that keep each team in its spawn during class select. They drop when the round starts.
+    # Barriers that keep each side in its spawn during class select. They drop when the round starts.
     @editable
-    AttackerBarriers:[]barrier_device = array{}
+    SideABarriers:[]barrier_device = array{}
 
     @editable
-    DefenderBarriers:[]barrier_device = array{}
+    SideBBarriers:[]barrier_device = array{}

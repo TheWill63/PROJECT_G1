@@ -1,15 +1,15 @@
 # g1_hud.verse
 # The on-screen HUD each player sees. One g1_player_hud per player.
 #
-#   Top center:     [ YOUR TEAM  2 ]  [ 1:23 ]  [ 1  ENEMY ]
-#                   alive players for each side ( O O O x x )
-#                   phase line ("ROUND 3 - ATTACKING", "PICK YOUR CLASS - 3/4 ready")
-#                   capture bar + "CAPTURING 45%" (only during a round)
-#   Center:         big banner ("ROUND WON", "HALFTIME", "ELIMINATED", 3-2-1 countdown)
-#   Bottom center:  your class
+#   Top center:   (YOUR TEAM 1)  ( 1:23 / ROUND 2 )  (2 ENEMY)     rounded panels
+#                 alive players for each side ( O O O x x )
+#                 zone bars: your capture (blue) and enemy capture (red) + status
+#   Center:       big banner on a rounded panel ("ROUND WON", "STORM CLOSING", 3-2-1)
+#   Bottom:       your class on a small rounded tag
 #
+# Rounded corners come from white rounded-rectangle textures in Content/G1_UI
+# (source PNGs in the repo's assets/ui folder), tinted with any color.
 # The match manager decides WHAT to show; this file decides HOW it looks.
-# To restyle: change the colors/sizes below. Nothing else depends on them.
 # Text is only re-sent to the screen when it changes, which keeps things smooth.
 
 using { /Fortnite.com/UI }
@@ -18,13 +18,14 @@ using { /Verse.org/Colors }
 using { /Verse.org/Simulation }
 
 # ---- Colors ----
-G1Ally<public>:color = MakeColorFromHex("4FA3FFFF")      # your team (blue)
-G1Enemy<public>:color = MakeColorFromHex("FF4F5EFF")     # enemy team (red)
-G1Dark<public>:color = MakeColorFromHex("101418FF")      # panel background
-G1Gold<public>:color = MakeColorFromHex("FFC83DFF")      # capture progress
-G1Muted<public>:color = MakeColorFromHex("8A949EFF")     # draining / idle
+G1Ally<public>:color = MakeColorFromHex("3D8BFFFF")      # your team (blue)
+G1Enemy<public>:color = MakeColorFromHex("FF4757FF")     # enemy team (red)
+G1Dark<public>:color = MakeColorFromHex("0E1116FF")      # panel background
+G1Gold<public>:color = MakeColorFromHex("FFC83DFF")      # zone / highlights
+G1Muted<public>:color = MakeColorFromHex("8A949EFF")     # idle
 
-CaptureBarWidth<public>:float = 360.0
+BarWidth<public>:float = 300.0
+BarHeight<public>:float = 12.0
 
 # A text line that only updates when its text actually changes.
 g1_text := class:
@@ -35,161 +36,251 @@ g1_text := class:
             set LastText = Text
             Widget.SetText(G1Msg(Text))
 
+# A rounded bar whose fill width only updates when it changes noticeably.
+g1_bar := class:
+    Fill:texture_block
+    var LastWidth:float = -10.0
+    Set(Progress:float):void =
+        Width := BarWidth * Progress
+        if (Width < LastWidth - 1.0 or Width > LastWidth + 1.0):
+            set LastWidth = Width
+            Fill.SetDesiredSize(vector2{X := Width, Y := BarHeight})
+
 g1_player_hud := class:
     Player:player
 
-    # ---- Widgets ----
+    # ---- Text widgets ----
+    AllyNameW:text_block = text_block:
+        DefaultTextColor := NamedColors.White
+        DefaultTextSize := 14.0
+        DefaultJustification := text_justification.Center
     AllyScoreW:text_block = text_block:
         DefaultTextColor := NamedColors.White
-        DefaultTextSize := 36.0
+        DefaultTextSize := 34.0
         DefaultJustification := text_justification.Center
-        DefaultShadowOffset := option{vector2{X := 2.0, Y := 2.0}}
-        DefaultShadowColor := NamedColors.Black
+    EnemyNameW:text_block = text_block:
+        DefaultTextColor := NamedColors.White
+        DefaultTextSize := 14.0
+        DefaultJustification := text_justification.Center
     EnemyScoreW:text_block = text_block:
         DefaultTextColor := NamedColors.White
-        DefaultTextSize := 36.0
+        DefaultTextSize := 34.0
         DefaultJustification := text_justification.Center
-        DefaultShadowOffset := option{vector2{X := 2.0, Y := 2.0}}
-        DefaultShadowColor := NamedColors.Black
     TimerW:text_block = text_block:
         DefaultTextColor := NamedColors.White
-        DefaultTextSize := 36.0
+        DefaultTextSize := 32.0
         DefaultJustification := text_justification.Center
-        DefaultShadowOffset := option{vector2{X := 2.0, Y := 2.0}}
-        DefaultShadowColor := NamedColors.Black
+    RoundW:text_block = text_block:
+        DefaultTextColor := G1Gold
+        DefaultTextSize := 13.0
+        DefaultJustification := text_justification.Center
     AllyPipsW:text_block = text_block:
         DefaultTextColor := G1Ally
-        DefaultTextSize := 20.0
+        DefaultTextSize := 18.0
         DefaultJustification := text_justification.Center
-        DefaultShadowOffset := option{vector2{X := 2.0, Y := 2.0}}
+        DefaultShadowOffset := option{vector2{X := 1.0, Y := 1.0}}
         DefaultShadowColor := NamedColors.Black
     EnemyPipsW:text_block = text_block:
         DefaultTextColor := G1Enemy
-        DefaultTextSize := 20.0
-        DefaultJustification := text_justification.Center
-        DefaultShadowOffset := option{vector2{X := 2.0, Y := 2.0}}
-        DefaultShadowColor := NamedColors.Black
-    PhaseW:text_block = text_block:
-        DefaultTextColor := NamedColors.White
-        DefaultTextSize := 20.0
-        DefaultJustification := text_justification.Center
-        DefaultShadowOffset := option{vector2{X := 2.0, Y := 2.0}}
-        DefaultShadowColor := NamedColors.Black
-    CaptureLabelW:text_block = text_block:
-        DefaultTextColor := G1Gold
         DefaultTextSize := 18.0
         DefaultJustification := text_justification.Center
-        DefaultShadowOffset := option{vector2{X := 2.0, Y := 2.0}}
+        DefaultShadowOffset := option{vector2{X := 1.0, Y := 1.0}}
+        DefaultShadowColor := NamedColors.Black
+    ZoneLabelW:text_block = text_block:
+        DefaultTextColor := G1Gold
+        DefaultTextSize := 16.0
+        DefaultJustification := text_justification.Center
+        DefaultShadowOffset := option{vector2{X := 1.0, Y := 1.0}}
         DefaultShadowColor := NamedColors.Black
     BannerW:text_block = text_block:
         DefaultTextColor := NamedColors.White
-        DefaultTextSize := 64.0
+        DefaultTextSize := 56.0
         DefaultJustification := text_justification.Center
-        DefaultShadowOffset := option{vector2{X := 2.0, Y := 2.0}}
-        DefaultShadowColor := NamedColors.Black
     SubBannerW:text_block = text_block:
         DefaultTextColor := NamedColors.LightGray
-        DefaultTextSize := 26.0
+        DefaultTextSize := 22.0
         DefaultJustification := text_justification.Center
-        DefaultShadowOffset := option{vector2{X := 2.0, Y := 2.0}}
-        DefaultShadowColor := NamedColors.Black
     ClassW:text_block = text_block:
         DefaultTextColor := NamedColors.White
-        DefaultTextSize := 20.0
+        DefaultTextSize := 18.0
         DefaultJustification := text_justification.Center
-        DefaultShadowOffset := option{vector2{X := 2.0, Y := 2.0}}
-        DefaultShadowColor := NamedColors.Black
 
-    CaptureFill:color_block = color_block:
-        DefaultColor := G1Gold
-        DefaultDesiredSize := vector2{X := 0.0, Y := 12.0}
-    CaptureBack:color_block = color_block:
-        DefaultColor := G1Dark
-        DefaultOpacity := 0.7
-        DefaultDesiredSize := vector2{X := CaptureBarWidth, Y := 12.0}
+    # ---- Rounded shapes ----
+    AllyBox:texture_block = texture_block:
+        DefaultImage := G1_UI.T_G1_Box
+        DefaultTint := G1Ally
+        DefaultDesiredSize := vector2{X := 140.0, Y := 64.0}
+    TimerBox:texture_block = texture_block:
+        DefaultImage := G1_UI.T_G1_Box
+        DefaultTint := G1Dark
+        DefaultDesiredSize := vector2{X := 150.0, Y := 64.0}
+    EnemyBox:texture_block = texture_block:
+        DefaultImage := G1_UI.T_G1_Box
+        DefaultTint := G1Enemy
+        DefaultDesiredSize := vector2{X := 140.0, Y := 64.0}
+    AllyBarBack:texture_block = texture_block:
+        DefaultImage := G1_UI.T_G1_Pill
+        DefaultTint := G1Dark
+        DefaultDesiredSize := vector2{X := BarWidth, Y := BarHeight}
+    AllyBarFill:texture_block = texture_block:
+        DefaultImage := G1_UI.T_G1_Pill
+        DefaultTint := G1Ally
+        DefaultDesiredSize := vector2{X := 0.0, Y := BarHeight}
+    EnemyBarBack:texture_block = texture_block:
+        DefaultImage := G1_UI.T_G1_Pill
+        DefaultTint := G1Dark
+        DefaultDesiredSize := vector2{X := BarWidth, Y := BarHeight}
+    EnemyBarFill:texture_block = texture_block:
+        DefaultImage := G1_UI.T_G1_Pill
+        DefaultTint := G1Enemy
+        DefaultDesiredSize := vector2{X := 0.0, Y := BarHeight}
+    BannerBack:texture_block = texture_block:
+        DefaultImage := G1_UI.T_G1_Banner
+        DefaultTint := G1Dark
+        DefaultDesiredSize := vector2{X := 620.0, Y := 130.0}
+    ClassBack:texture_block = texture_block:
+        DefaultImage := G1_UI.T_G1_Tag
+        DefaultTint := G1Dark
+        DefaultDesiredSize := vector2{X := 200.0, Y := 40.0}
+
+    # Containers we show/hide.
+    var ZoneGroup:?widget = false
+    var BannerGroup:?widget = false
+    var ClassGroup:?widget = false
 
     # Cached setters
-    var AllyScore:?g1_text = false
-    var EnemyScore:?g1_text = false
-    var Timer:?g1_text = false
-    var AllyPips:?g1_text = false
-    var EnemyPips:?g1_text = false
-    var Phase:?g1_text = false
-    var CaptureLabel:?g1_text = false
-    var Banner:?g1_text = false
-    var SubBanner:?g1_text = false
-    var ClassLine:?g1_text = false
-    var LastFill:float = -1.0
-    var LastCaptureColor:int = -1
-    var CaptureShown:logic = true
+    var Texts:[]g1_text = array{}
+    var AllyBar:?g1_bar = false
+    var EnemyBar:?g1_bar = false
+    var ZoneShown:logic = true
+    var BannerShown:logic = true
+    var ClassShown:logic = true
+    var LastZoneState:int = -1
 
     var MaybeCanvas:?canvas = false
 
-    ScoreBox(Text:text_block, Color:color, Width:float):overlay =
-        overlay:
-            Slots := array:
-                overlay_slot:
-                    Widget := color_block{DefaultColor := Color, DefaultOpacity := 0.85, DefaultDesiredSize := vector2{X := Width, Y := 56.0}}
-                overlay_slot{Widget := Text, HorizontalAlignment := horizontal_alignment.Center, VerticalAlignment := vertical_alignment.Center}
+    T(Index:int, Text:string):void =
+        if (Line := Texts[Index]) { Line.Set(Text) }
 
     # Puts the HUD on the player's screen. Safe to call more than once.
     Show():void =
         if (MaybeCanvas?):
             return
-        set AllyScore = option{g1_text{Widget := AllyScoreW}}
-        set EnemyScore = option{g1_text{Widget := EnemyScoreW}}
-        set Timer = option{g1_text{Widget := TimerW}}
-        set AllyPips = option{g1_text{Widget := AllyPipsW}}
-        set EnemyPips = option{g1_text{Widget := EnemyPipsW}}
-        set Phase = option{g1_text{Widget := PhaseW}}
-        set CaptureLabel = option{g1_text{Widget := CaptureLabelW}}
-        set Banner = option{g1_text{Widget := BannerW}}
-        set SubBanner = option{g1_text{Widget := SubBannerW}}
-        set ClassLine = option{g1_text{Widget := ClassW}}
+        # Order matters: indexes used by T() below.
+        set Texts = array:
+            g1_text{Widget := AllyNameW}    # 0
+            g1_text{Widget := AllyScoreW}   # 1
+            g1_text{Widget := EnemyNameW}   # 2
+            g1_text{Widget := EnemyScoreW}  # 3
+            g1_text{Widget := TimerW}       # 4
+            g1_text{Widget := RoundW}       # 5
+            g1_text{Widget := AllyPipsW}    # 6
+            g1_text{Widget := EnemyPipsW}   # 7
+            g1_text{Widget := ZoneLabelW}   # 8
+            g1_text{Widget := BannerW}      # 9
+            g1_text{Widget := SubBannerW}   # 10
+            g1_text{Widget := ClassW}       # 11
+        set AllyBar = option{g1_bar{Fill := AllyBarFill}}
+        set EnemyBar = option{g1_bar{Fill := EnemyBarFill}}
 
+        AllyPanel := overlay:
+            Slots := array:
+                overlay_slot{Widget := AllyBox}
+                overlay_slot:
+                    Widget := stack_box:
+                        Orientation := orientation.Vertical
+                        Slots := array:
+                            stack_box_slot{Widget := AllyNameW, HorizontalAlignment := horizontal_alignment.Center}
+                            stack_box_slot{Widget := AllyScoreW, HorizontalAlignment := horizontal_alignment.Center}
+                    HorizontalAlignment := horizontal_alignment.Center
+                    VerticalAlignment := vertical_alignment.Center
+        TimerPanel := overlay:
+            Slots := array:
+                overlay_slot{Widget := TimerBox}
+                overlay_slot:
+                    Widget := stack_box:
+                        Orientation := orientation.Vertical
+                        Slots := array:
+                            stack_box_slot{Widget := TimerW, HorizontalAlignment := horizontal_alignment.Center}
+                            stack_box_slot{Widget := RoundW, HorizontalAlignment := horizontal_alignment.Center}
+                    HorizontalAlignment := horizontal_alignment.Center
+                    VerticalAlignment := vertical_alignment.Center
+        EnemyPanel := overlay:
+            Slots := array:
+                overlay_slot{Widget := EnemyBox}
+                overlay_slot:
+                    Widget := stack_box:
+                        Orientation := orientation.Vertical
+                        Slots := array:
+                            stack_box_slot{Widget := EnemyNameW, HorizontalAlignment := horizontal_alignment.Center}
+                            stack_box_slot{Widget := EnemyScoreW, HorizontalAlignment := horizontal_alignment.Center}
+                    HorizontalAlignment := horizontal_alignment.Center
+                    VerticalAlignment := vertical_alignment.Center
         ScoreRow := stack_box:
             Orientation := orientation.Horizontal
             Slots := array:
-                stack_box_slot{Widget := ScoreBox(AllyScoreW, G1Ally, 150.0)}
-                stack_box_slot{Widget := ScoreBox(TimerW, G1Dark, 150.0), Padding := margin{Left := 6.0, Right := 6.0}}
-                stack_box_slot{Widget := ScoreBox(EnemyScoreW, G1Enemy, 150.0)}
+                stack_box_slot{Widget := AllyPanel}
+                stack_box_slot{Widget := TimerPanel, Padding := margin{Left := 8.0, Right := 8.0}}
+                stack_box_slot{Widget := EnemyPanel}
         PipsRow := stack_box:
             Orientation := orientation.Horizontal
             Slots := array:
-                stack_box_slot{Widget := AllyPipsW, Padding := margin{Right := 90.0}}
-                stack_box_slot{Widget := EnemyPipsW, Padding := margin{Left := 90.0}}
-        CaptureBar := overlay:
+                stack_box_slot{Widget := AllyPipsW, Padding := margin{Right := 100.0}}
+                stack_box_slot{Widget := EnemyPipsW, Padding := margin{Left := 100.0}}
+        AllyBarW := overlay:
             Slots := array:
-                overlay_slot{Widget := CaptureBack}
-                overlay_slot{Widget := CaptureFill, HorizontalAlignment := horizontal_alignment.Left}
+                overlay_slot{Widget := AllyBarBack}
+                overlay_slot{Widget := AllyBarFill, HorizontalAlignment := horizontal_alignment.Left}
+        EnemyBarW := overlay:
+            Slots := array:
+                overlay_slot{Widget := EnemyBarBack}
+                overlay_slot{Widget := EnemyBarFill, HorizontalAlignment := horizontal_alignment.Left}
+        Zone := stack_box:
+            Orientation := orientation.Vertical
+            Slots := array:
+                stack_box_slot{Widget := ZoneLabelW, HorizontalAlignment := horizontal_alignment.Center}
+                stack_box_slot{Widget := AllyBarW, HorizontalAlignment := horizontal_alignment.Center, Padding := margin{Top := 4.0}}
+                stack_box_slot{Widget := EnemyBarW, HorizontalAlignment := horizontal_alignment.Center, Padding := margin{Top := 4.0}}
         TopStack := stack_box:
             Orientation := orientation.Vertical
             Slots := array:
                 stack_box_slot{Widget := ScoreRow, HorizontalAlignment := horizontal_alignment.Center}
                 stack_box_slot{Widget := PipsRow, HorizontalAlignment := horizontal_alignment.Center, Padding := margin{Top := 4.0}}
-                stack_box_slot{Widget := PhaseW, HorizontalAlignment := horizontal_alignment.Center, Padding := margin{Top := 2.0}}
-                stack_box_slot{Widget := CaptureBar, HorizontalAlignment := horizontal_alignment.Center, Padding := margin{Top := 10.0}}
-                stack_box_slot{Widget := CaptureLabelW, HorizontalAlignment := horizontal_alignment.Center, Padding := margin{Top := 2.0}}
-        BannerStack := stack_box:
-            Orientation := orientation.Vertical
+                stack_box_slot{Widget := Zone, HorizontalAlignment := horizontal_alignment.Center, Padding := margin{Top := 8.0}}
+        Banner := overlay:
             Slots := array:
-                stack_box_slot{Widget := BannerW, HorizontalAlignment := horizontal_alignment.Center}
-                stack_box_slot{Widget := SubBannerW, HorizontalAlignment := horizontal_alignment.Center}
+                overlay_slot{Widget := BannerBack, HorizontalAlignment := horizontal_alignment.Center, VerticalAlignment := vertical_alignment.Center}
+                overlay_slot:
+                    Widget := stack_box:
+                        Orientation := orientation.Vertical
+                        Slots := array:
+                            stack_box_slot{Widget := BannerW, HorizontalAlignment := horizontal_alignment.Center}
+                            stack_box_slot{Widget := SubBannerW, HorizontalAlignment := horizontal_alignment.Center}
+                    HorizontalAlignment := horizontal_alignment.Center
+                    VerticalAlignment := vertical_alignment.Center
+        ClassTag := overlay:
+            Slots := array:
+                overlay_slot{Widget := ClassBack}
+                overlay_slot{Widget := ClassW, HorizontalAlignment := horizontal_alignment.Center, VerticalAlignment := vertical_alignment.Center}
+        set ZoneGroup = option{Zone}
+        set BannerGroup = option{Banner}
+        set ClassGroup = option{ClassTag}
+
         NewCanvas := canvas:
             Slots := array:
                 canvas_slot:
                     Widget := TopStack
                     Anchors := anchors{Minimum := vector2{X := 0.5, Y := 0.0}, Maximum := vector2{X := 0.5, Y := 0.0}}
-                    Offsets := margin{Top := 24.0}
+                    Offsets := margin{Top := 20.0}
                     Alignment := vector2{X := 0.5, Y := 0.0}
                     SizeToContent := true
                 canvas_slot:
-                    Widget := BannerStack
-                    Anchors := anchors{Minimum := vector2{X := 0.5, Y := 0.33}, Maximum := vector2{X := 0.5, Y := 0.33}}
+                    Widget := Banner
+                    Anchors := anchors{Minimum := vector2{X := 0.5, Y := 0.32}, Maximum := vector2{X := 0.5, Y := 0.32}}
                     Alignment := vector2{X := 0.5, Y := 0.5}
                     SizeToContent := true
                 canvas_slot:
-                    Widget := ClassW
+                    Widget := ClassTag
                     Anchors := anchors{Minimum := vector2{X := 0.5, Y := 1.0}, Maximum := vector2{X := 0.5, Y := 1.0}}
                     Offsets := margin{Top := -150.0}
                     Alignment := vector2{X := 0.5, Y := 1.0}
@@ -197,46 +288,62 @@ g1_player_hud := class:
         if (PlayerUI := GetPlayerUI[Player]):
             PlayerUI.AddWidget(NewCanvas)
             set MaybeCanvas = option{NewCanvas}
-        SetCapture(false, 0.0, 0)
+        SetZone(false, 0.0, 0.0, 0)
+        ClearBanner()
+        SetClass("")
 
     Hide():void =
         if (C := MaybeCanvas?, PlayerUI := GetPlayerUI[Player]):
             PlayerUI.RemoveWidget(C)
         set MaybeCanvas = false
 
-    SetScores(Ally:string, Enemy:string):void =
-        if (T := AllyScore?) { T.Set(Ally) }
-        if (T := EnemyScore?) { T.Set(Enemy) }
-    SetTimer(Text:string):void = if (T := Timer?) { T.Set(Text) }
+    ShowGroup(Group:?widget, Shown:logic):void =
+        if (W := Group?):
+            if (Shown?):
+                W.SetVisibility(widget_visibility.Visible)
+            else:
+                W.SetVisibility(widget_visibility.Collapsed)
+
+    SetScores(AllyName:string, Ally:string, EnemyName:string, Enemy:string):void =
+        T(0, AllyName)
+        T(1, Ally)
+        T(2, EnemyName)
+        T(3, Enemy)
+    SetTimer(Time:string, Round:string):void =
+        T(4, Time)
+        T(5, Round)
     SetPips(Ally:string, Enemy:string):void =
-        if (T := AllyPips?) { T.Set(Ally) }
-        if (T := EnemyPips?) { T.Set(Enemy) }
-    SetPhase(Text:string):void = if (T := Phase?) { T.Set(Text) }
-    SetClass(Text:string):void = if (T := ClassLine?) { T.Set(Text) }
+        T(6, Ally)
+        T(7, Enemy)
+    SetClass(Text:string):void =
+        T(11, Text)
+        Shown := logic{Text <> ""}
+        if (Shown <> ClassShown):
+            set ClassShown = Shown
+            ShowGroup(ClassGroup, Shown)
     SetBanner(Title:string, Subtitle:string):void =
-        if (T := Banner?) { T.Set(Title) }
-        if (T := SubBanner?) { T.Set(Subtitle) }
+        T(9, Title)
+        T(10, Subtitle)
+        Shown := logic{Title <> "" or Subtitle <> ""}
+        if (Shown <> BannerShown):
+            set BannerShown = Shown
+            ShowGroup(BannerGroup, Shown)
     ClearBanner():void = SetBanner("", "")
 
-    # Shown = bar visible. Progress 0.0-1.0. State: 0 idle/draining, 1 capturing, 2 contested.
-    SetCapture(Shown:logic, Progress:float, State:int):void =
-        if (Shown <> CaptureShown):
-            set CaptureShown = Shown
-            Vis := if (Shown?) then widget_visibility.Visible else widget_visibility.Collapsed
-            CaptureBack.SetVisibility(Vis)
-            CaptureFill.SetVisibility(Vis)
-            CaptureLabelW.SetVisibility(Vis)
+    # State: 0 nobody, 1 your team capturing, 2 enemy capturing, 3 contested.
+    SetZone(Shown:logic, AllyProgress:float, EnemyProgress:float, State:int):void =
+        if (Shown <> ZoneShown):
+            set ZoneShown = Shown
+            ShowGroup(ZoneGroup, Shown)
         if (not Shown?):
             return
-        Width := CaptureBarWidth * Progress
-        if (Width < LastFill - 1.0 or Width > LastFill + 1.0):
-            set LastFill = Width
-            CaptureFill.SetDesiredSize(vector2{X := Width, Y := 12.0})
-        if (State <> LastCaptureColor):
-            set LastCaptureColor = State
-            NewColor := if (State = 2) then G1Enemy else if (State = 1) then G1Gold else G1Muted
-            CaptureFill.SetColor(NewColor)
-            CaptureLabelW.SetTextColor(NewColor)
-        Percent := Floor[Progress * 100.0] or 0
-        Label := if (State = 2) then "CONTESTED  {Percent}%" else if (State = 1) then "CAPTURING  {Percent}%" else "ZONE  {Percent}%"
-        if (T := CaptureLabel?) { T.Set(Label) }
+        if (B := AllyBar?) { B.Set(AllyProgress) }
+        if (B := EnemyBar?) { B.Set(EnemyProgress) }
+        if (State <> LastZoneState):
+            set LastZoneState = State
+            NewColor := if (State = 1) then G1Ally else if (State = 2) then G1Enemy else if (State = 3) then G1Gold else G1Muted
+            ZoneLabelW.SetTextColor(NewColor)
+        AllyPct := Floor[AllyProgress * 100.0] or 0
+        EnemyPct := Floor[EnemyProgress * 100.0] or 0
+        Label := if (State = 1) then "CAPTURING  {AllyPct}%" else if (State = 2) then "ENEMY CAPTURING  {EnemyPct}%" else if (State = 3) then "CONTESTED" else "CAPTURE THE ZONE"
+        T(8, Label)
