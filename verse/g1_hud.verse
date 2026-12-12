@@ -29,10 +29,10 @@ CaptureBarWidth<public>:float = 360.0
 # A text line that only updates when its text actually changes.
 g1_text := class:
     Widget:text_block
-    var Last:string = "~init~"
+    var LastText:string = "~init~"
     Set(Text:string):void =
-        if (Text <> Last):
-            set Last = Text
+        if (Text <> LastText):
+            set LastText = Text
             Widget.SetText(G1Msg(Text))
 
 g1_player_hud := class:
