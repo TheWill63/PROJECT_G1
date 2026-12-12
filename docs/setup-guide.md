@@ -20,7 +20,7 @@ Select **IslandSettings** in the Outliner and set:
 | Setting | Value | Why |
 | --- | --- | --- |
 | Max Players | 10 | 5v5 |
-| Teams | 2 | Attack and defense |
+| Teams | 2 | Two teams race for the zone |
 | Team Size | Dynamic / 5 | |
 | Join in Progress | Spawn | Late joiners sit in the lobby until the next round |
 | Spawn Location | Player Spawn Pads | The game controls where people go |

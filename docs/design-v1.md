@@ -2,6 +2,8 @@
 
 _Draft 1, December 2026. Working title. Every number here is a starting point to change after playtests._
 
+> **Update (Dec 12, after playtests):** Will changed the core rules. There is **no attack/defend**: both teams race to capture one zone in the **middle** of the map, an enemy in the zone pauses capture, teams **swap spawn sides every round**, matches are **best of 5** (first to 3), and a **storm** holds for 20 s and then closes in on the zone (2 damage per tick). Class kits are plain inventory items. Sections below that talk about attackers/defenders, halftime and first-to-5 are out of date; the guides (`setup-guide.md`, `class-guide.md`, `map-guide.md`) describe the current game.
+
 ## 1. The pitch
 
 Two teams of up to 5. Each player picks a class with a fixed loadout and two abilities. One team attacks a capture zone, the other defends it. You get one life per round. First team to win 5 rounds wins the match.

@@ -50,6 +50,6 @@ Each map is just another entry in **Maps**. Build it in another part of the isla
 
 - [ ] 1 player, MinPlayersToStart = 1: spawn, barriers hold, barriers drop, capture works
 - [ ] Play 2 rounds and check you start on the other side in round 2
-- [ ] Run each lane from attacker spawn to zone with a stopwatch
+- [ ] Run each lane from both spawns to the zone with a stopwatch; both sides should be equal
 - [ ] Walk the zone edge and check CAPTURING starts and stops where the floor marking is (adjust ZoneRadiusMeters)
 - [ ] 2 players: elimination ends the round, contested capture pauses, overtime works
