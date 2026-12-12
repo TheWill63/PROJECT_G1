@@ -60,6 +60,8 @@ Why so small: the original version had all of this and was buggy. v1 is about a 
 
 ## 4. Classes
 
+> **Update (Dec 12):** Will's class template is now **1 gun + 3 abilities**, where an ability can be anything (a second weapon, a fireball, heals...). Will designs the classes; the kits below are old placeholders. How to build a class in UEFN: `class-guide.md`.
+
 Each class follows the same template so they're easy to compare and balance:
 
 - **Primary weapon**
